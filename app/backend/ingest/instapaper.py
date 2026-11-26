@@ -86,14 +86,33 @@ class Instapaper(Link):
         page = source_opts.get('page') if source_opts is not None else None
         page_size = source_opts.get('page_size') if source_opts is not None else None
         if page is not None and page_size is not None:
+            try:
+                page = int(page)
+            except (ValueError, TypeError):
+                pass
+            try:
+                page_size = int(page_size)
+            except (ValueError, TypeError):
+                pass
             opt["offset"] = (page - 1) * page_size
             opt["limit"] = page_size
 
         offset = source_opts.get('offset') if source_opts is not None else None
         limit = source_opts.get('limit') if source_opts is not None else None
         if offset is not None and limit is not None:
+            try:
+                offset = int(offset)
+            except (ValueError, TypeError):
+                pass
+            try:
+                limit = int(limit)
+            except (ValueError, TypeError):
+                pass
             opt["offset"] = offset
             opt["limit"] = limit
+        
+        # Write back to self.options so get_bookmarks uses the updated values
+        self.options[self.source] = opt
 
 
     def validate_response(self, response):
