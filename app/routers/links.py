@@ -44,8 +44,13 @@ async def get_link(
 @router.post("/links/ingest")
 async def ingest(request: Request, session: Session = Depends(create_session)):
     """Ingest links from an API."""
-
-    params = IngestionParameters(params=dict(request.query_params))
+    raw_params = dict(request.query_params)
+    
+    # Split the sources (a comma separated string) into a list
+    sources_raw = raw_params.get("sources", "")
+    raw_params["sources"] = [s.strip() for s in sources_raw.split(",")]
+    
+    params = IngestionParameters(params=raw_params)
 
     service = LinkService(session)
     try:
