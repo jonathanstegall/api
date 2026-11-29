@@ -6,7 +6,7 @@ from pydantic_settings import (
 
 from app.backend.database.config import DatabaseConfig
 from app.backend.cache.config import CacheConfig
-from app.backend.ingest.config import RaindropConfig, TumblrConfig, InstapaperConfig
+from app.backend.ingest.config import LinkConfig, RaindropConfig, TumblrConfig, InstapaperConfig
 
 class Config(BaseSettings):
     """API configuration parameters.
@@ -33,6 +33,7 @@ class Config(BaseSettings):
     database: DatabaseConfig = DatabaseConfig()
     cache: CacheConfig = CacheConfig()
 
+    link: LinkConfig = LinkConfig()
     raindrop: RaindropConfig = RaindropConfig()
     tumblr: TumblrConfig = TumblrConfig()
     instapaper: InstapaperConfig = InstapaperConfig()
