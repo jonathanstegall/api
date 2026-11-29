@@ -1,6 +1,15 @@
+from typing import Dict
 from pydantic import BaseModel
 
-class RaindropConfig(BaseModel):
+class LinkConfig(BaseModel):
+    """
+    External API integration parameters. Shared by all.
+    """
+
+    valid_sources: Dict = {"raindrop", "tumblr", "instapaper"}
+ 
+
+class RaindropConfig(LinkConfig):
     """External API integration parameters.
 
     Attributes:
@@ -15,7 +24,7 @@ class RaindropConfig(BaseModel):
     access_token: str | None = None
     limit: int = 50
 
-class TumblrConfig(BaseModel):
+class TumblrConfig(LinkConfig):
     """External API integration parameters.
 
     Attributes:
@@ -31,7 +40,7 @@ class TumblrConfig(BaseModel):
     limit: int = 25
 
 
-class InstapaperConfig(BaseModel):
+class InstapaperConfig(LinkConfig):
     """External API integration parameters.
 
     Attributes:
