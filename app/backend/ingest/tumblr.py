@@ -37,12 +37,12 @@ class Tumblr(Link):
             return valid_posts
 
 
-    def get_posts(self, options = None):
+    def get_posts(self, options=None):
         """Retrieve posts."""
-
+        # If no options passed, use default options from class
+        if options is None:
+            options = self.options[self.source]
         url = self.url + "posts"
-        options = self.options
-
         type = options.get("type", None)
         id = options.get("id", None)
         tag = options.get("tag", None)
@@ -58,7 +58,7 @@ class Tumblr(Link):
 
         if type is not None:
             url = url + "/" + type + "/"
-        
+
         url = url + "?api_key=" + config.tumblr.consumer_key
 
         if tag is not None:
@@ -67,7 +67,7 @@ class Tumblr(Link):
             else:
                 for key, value in tag.items():
                     url = url + "&tag[" + key + "]=" + value
-        
+
         if limit is not None:
             url = url + "&limit=" + str(limit)
 
@@ -102,21 +102,15 @@ class Tumblr(Link):
             raise Exception(f"Failed to fetch posts: {response["meta"]["msg"]} with status {response["meta"]["status"]}")
 
 
-    def _apply_ingest_params(self, params):
+    def _apply_ingest_params(self, base_opt, source_opts):
         """Apply ingestion parameters to the source-specific options."""
         if self.source is None or self.source not in self.options:
-            return
-        base_opt = self.options[self.source]
-        # Get source-specific options from URL params (if any)
-        source_opts = params.source_options.get(self.source) if params.source_options else None
+            return base_opt
+        # Copy base_opt to avoid mutating the shared class dict
+        opt = base_opt.copy()
         if source_opts is not None:
-            # Copy base_opt to avoid mutating the shared class dict
-            opt = base_opt.copy()
-            # Update opt with source-specific keys from source_opts
             for k, v in source_opts.items():
                 opt[k] = v
-        else:
-            opt = base_opt
         
         # ID
         id = source_opts.get('id') if source_opts is not None else None
@@ -169,6 +163,8 @@ class Tumblr(Link):
         npf = source_opts.get('npf') if source_opts is not None else None
         if npf is not None and npf != "npf":
             opt["npf"] = npf
+        
+        return opt
         
 
     def format_post_as_link(self, post):

@@ -161,7 +161,7 @@ class Raindrop(Link):
         search = source_opts.get('search') if source_opts is not None else None
         if search is not None:
             opt["search"] = search
-        
+
         # sort
         sort = source_opts.get('sort', "-created") if source_opts is not None else "-created"
         if source_opts is not None and sort != "-created":

@@ -58,12 +58,12 @@ class Instapaper(Link):
                 opt[k] = v
         else:
             opt = base_opt
-        
+
         # Tag
         tag = source_opts.get('tag') if source_opts is not None else None
         if tag is not None:
             opt["tag"] = tag
-        
+
         # Folder
         folder_name = source_opts.get('folder_name') if source_opts is not None else None
         if folder_name is not None:
@@ -81,7 +81,7 @@ class Instapaper(Link):
                 opt["since"] = dt.timestamp()
             except Exception:
                 pass
-        
+
         # Pagination
         page = source_opts.get('page') if source_opts is not None else None
         page_size = source_opts.get('page_size') if source_opts is not None else None
