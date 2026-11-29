@@ -33,31 +33,24 @@ class Instapaper(Link):
         "Authorization": f"Bearer {config.instapaper.access_token}"
     }
 
-    def get_posts(self, options = None):
-        options = self.options
-
+    def get_posts(self, options=None):
+        # If no options passed, use default options from class
+        if options is None:
+            options = self.options[self.source]
         # fetch Instapaper bookmarks
-        posts = self.get_bookmarks(
-            options = options[self.source]
-        )
+        posts = self.get_bookmarks(options=options)
         return posts
 
 
-    def _apply_ingest_params(self, params):
+    def _apply_ingest_params(self, base_opt, source_opts):
         """Apply ingestion parameters to the source-specific options."""
         if self.source is None or self.source not in self.options:
-            return
-        base_opt = self.options[self.source]
-        # Get source-specific options from URL params (if any)
-        source_opts = params.source_options.get(self.source) if params.source_options else None
+            return base_opt
+        # Copy base_opt to avoid mutating the shared class dict
+        opt = base_opt.copy()
         if source_opts is not None:
-            # Copy base_opt to avoid mutating the shared class dict
-            opt = base_opt.copy()
-            # Update opt with source-specific keys from source_opts
             for k, v in source_opts.items():
                 opt[k] = v
-        else:
-            opt = base_opt
 
         # Tag
         tag = source_opts.get('tag') if source_opts is not None else None
@@ -69,9 +62,8 @@ class Instapaper(Link):
         if folder_name is not None:
             # Get the numeric ID of the folder
             folder_id = self.get_folder_id(folder_name)
-            if not folder_id:
-                raise Exception(f"No such folder named {folder_name}")
-            opt["folder_id"] = folder_id
+            if folder_id:
+                opt["folder_id"] = folder_id
 
         # Date filtering
         since = source_opts.get('since') if source_opts is not None else None
@@ -110,9 +102,8 @@ class Instapaper(Link):
                 pass
             opt["offset"] = offset
             opt["limit"] = limit
-        
-        # Write back to self.options so get_bookmarks uses the updated values
-        self.options[self.source] = opt
+
+        return opt
 
 
     def validate_response(self, response):

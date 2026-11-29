@@ -23,11 +23,13 @@ class Link:
         self.source = self.__class__.source
 
 
-    def get_links(self, params=None):
+    def get_links(self, options=None):
         """Get links from the source. Applies ingestion params and retrieves data."""
-        if params is not None:
-            self._apply_ingest_params(params)
-        response = self.retrieve_data()
+        if options is not None:
+            opt = self._apply_ingest_params(self.options[self.source], options)
+            response = self.get_posts(options=opt)
+        else:
+            response = self.get_posts()
         valid_posts = self.validate_response(response)
 
         # format bookmarks as links
@@ -71,20 +73,17 @@ class Link:
         raise NotImplementedError("get_posts must be implemented by subclasses")
 
 
-    def _apply_ingest_params(self, params):
+    def _apply_ingest_params(self, base_opt, source_opts):
         """Apply ingestion parameters to the source-specific options."""
         if self.source is None or self.source not in self.options:
-            return
-        base_opt = self.options[self.source]
-        source_opts = params.source_options.get(self.source) if params.source_options else None
+            return base_opt
+        # Copy base_opt to avoid mutating the shared class dict
+        opt = base_opt.copy()
         if source_opts is not None:
-            # Copy base_opt to avoid mutating the shared class dict
-            opt = base_opt.copy()
             for k, v in source_opts.items():
                 opt[k] = v
-        else:
-            opt = base_opt
         # subclasses override to set their specific fields from `opt`
+        return opt
 
 
     def check_cache(self, options, source):

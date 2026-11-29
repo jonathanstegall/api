@@ -92,60 +92,60 @@ class LinkService(BaseService):
             self._handle_database_error(e, source=None)
 
 
-    def ingest(self, sources_list: List[str], params: IngestionParameters) -> Response[LinkSchema]:
+    def ingest(self, ingest_params: IngestionParameters) -> Response[LinkSchema]:
         """Ingest links from the requested sources.
 
-        Validate the parameters, make the calls to the third-party APIs, convert the results to schemas, 
+        Validate the parameters, make the calls to the third-party APIs, convert the results to schemas,
         create the individual link, and return a response.
         """
-        # ensure sources are valid
-        valid_sources = {"raindrop", "tumblr", "instapaper"}
-        for s in sources_list:
-            if s not in valid_sources:
-                raise BadRequestError(f"Invalid source: {s}. Valid sources are: {', '.join(sorted(valid_sources))}")
+        params = ingest_params.params
+        configured_sources = config.link.valid_sources
 
-        # source limits from config
-        source_limits = {
-            "raindrop": config.raindrop.limit,
-            "tumblr": config.tumblr.limit,
-            "instapaper": config.instapaper.limit,
-        }
+        for source in params["sources"]:
+            # remove invalid sources and then start the loop over
+            if source not in configured_sources:
+                # TODO: log the invalid source {source} without throwing an error that stops execution
+                params["sources"].remove(source)
 
-        # don't let page_size exceed the smallest limit from the relevant source(s)
-        min_source_limit = min(source_limits[s] for s in sources_list)
-        if params.page_size is not None and params.page_size > min_source_limit:
-            raise ParamValidationError(
-                f"Page size value ({params.page_size}) cannot exceed {min_source_limit} because it is the smallest limit allowed for the requested sources"
-            )
+        for source in params["sources"]:
 
-        # for each source in source_options, the 'limit' option should not exceed that source's limit
-        if params.source_options:
-            for source_name, options in params.source_options.items():
-                if source_name not in valid_sources:
-                    # ignore a source in source_options that isn't in the sources_list
-                    pass
-                if "limit" in options and options["limit"] is not None:
-                    source_limit = source_limits.get(source_name)
-                    if source_limit is not None and options["limit"] > source_limit:
-                        raise ParamValidationError(
-                            f"Limit for source {source_name} ({options['limit']}) cannot exceed the source limit ({source_limit})"
-                        )
+            # config info for the valid source
+            source_config = getattr(config, source)
+            source_limit = getattr(source_config, "limit")
 
-        # get an instance of the source objects and call get_links
+            # don't let page_size exceed the smallest limit from the relevant source(s)
+            if "page_size" in params and params["page_size"] is not None:
+                if params["page_size"] > source_limit:
+                    raise ParamValidationError(
+                        f"Page size value ({params["page_size"]}) cannot exceed {source_limit} because it is smaller than the limit allowed for the requested sources"
+                    )
+
+            # don't let limit exceed the highest limit from the relevant source(s)
+            if "limit" in params and params["limit"] is not None:
+                if params["limit"] > source_limit:
+                    raise ParamValidationError(
+                        f"Limit for source {source_name} ({params["limit"]}) cannot exceed the source limit ({source_limit})"
+                    )
+
+        # get an instance of the source objects and call get_links with per-source options
         links = []  # list of formatted link dicts from the API objects
-        for source_name in sources_list:
+        for source_name in params["sources"]:
             if source_name == "raindrop":
-                obj = Raindrop()
-                obj_links = obj.get_links(params)
-                links.extend(obj_links)
+                ingest_object = Raindrop()
+                # Pass the per-source options from request.source_params
+                #source_opts = request.source_params.get(source_name, {})
+                ingest_links = ingest_object.get_links(options=params)
+                links.extend(ingest_links)
             elif source_name == "tumblr":
-                obj = Tumblr()
-                obj_links = obj.get_links(params)
-                links.extend(obj_links)
+                ingest_object = Tumblr()
+                #source_opts = request.source_params.get(source_name, {})
+                ingest_links = ingest_object.get_links(options=params)
+                links.extend(ingest_links)
             elif source_name == "instapaper":
-                obj = Instapaper()
-                obj_links = obj.get_links(params)
-                links.extend(obj_links)
+                ingest_object = Instapaper()
+                #source_opts = request.source_params.get(source_name, {})
+                ingest_links = ingest_object.get_links(options=params)
+                links.extend(ingest_links)
 
         # convert links to schemas
         schemas: List[LinkSchema] = []
@@ -157,14 +157,13 @@ class LinkService(BaseService):
             self.create_links(schemas)
         except DatabaseConstraintError as e:
             # Use the base service method to handle constraint errors consistently
-            self._handle_database_constraint_error(e, source=sources_list)
+            self._handle_database_constraint_error(e, source=params["sources"])
         except DatabaseError as e:
             # Handle database connection failures, downtime, etc. -> ServiceUnavailableError (503)
-            self._handle_database_error(e, source=sources_list)
+            self._handle_database_error(e, source=params["sources"])
 
-        from app.schemas.response import Response
         # the return needs to match the get_links response format
-        return Response.wrap(items=schemas, total=len(schemas), page=params.page, page_size=params.page_size)
+        return Response.wrap(items=schemas, total=len(schemas), page=params["page"], page_size=params["page_size"])
 
 
 class LinkDataManager(BaseDataManager):

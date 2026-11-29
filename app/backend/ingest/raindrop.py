@@ -30,8 +30,10 @@ class Raindrop(Link):
     }
 
 
-    def get_posts(self, options = None):
-        options = self.options
+    def get_posts(self, options=None):
+        # If no options passed, use default options from class
+        if options is None:
+            options = self.options[self.source]
         raindrops = []
         # fetch raindrops
         if self.options["raindrop"]["id"] > 0:
@@ -131,22 +133,16 @@ class Raindrop(Link):
             raise Exception(f"Failed to fetch raindrop: {response["result"]}")
         
 
-    def _apply_ingest_params(self, params):
+    def _apply_ingest_params(self, base_opt, source_opts):
         """Apply ingestion parameters to the source-specific options."""
         if self.source is None or self.source not in self.options:
-            return
-        base_opt = self.options[self.source]
-        # Get source-specific options from URL params (if any)
-        source_opts = params.source_options.get(self.source) if params.source_options else None
+            return base_opt
+        # Copy base_opt to avoid mutating the shared class dict
+        opt = base_opt.copy()
         if source_opts is not None:
-            # Copy base_opt to avoid mutating the shared class dict
-            opt = base_opt.copy()
-            # Update opt with source-specific keys from source_opts
             for k, v in source_opts.items():
                 opt[k] = v
-        else:
-            opt = base_opt
-
+        
         # ID
         id = source_opts.get('id') if source_opts is not None else None
         if id is not None:
@@ -185,6 +181,8 @@ class Raindrop(Link):
         nested = source_opts.get('nested', False) if source_opts is not None else False
         if source_opts is not None and nested is not False:
             opt["nested"] = str(nested)
+        
+        return opt
     
     
     def format_post_as_link(self, raindrop):
