@@ -19,13 +19,13 @@ class Raindrop(Link):
     options = Link.options
     
     options[source] = {
-        "id": 0,
-        "collectionId": 0,
+        "id": 0, # number
+        "collectionId": 0, # number
         "search": "",
         "sort": "-created",
-        "page": None,
+        "page": None, # number
         "perpage": config.raindrop.limit,
-        "ids": [],
+        "ids": [], #numbers
         "nested": False
     }
 

@@ -17,14 +17,14 @@ class Instapaper(Link):
     options[source] = {
         "type": "bookmark",
         "section": "home",
-        "folder_id": None,
+        "folder_id": None, # number
         "folder_name": None,
         "tag": None,
         "limit": config.instapaper.limit,
-        "page": None,
-        "page_size": None,
-        "offset": 0,
-        "since": None
+        "page": None, # number
+        "page_size": None, # number
+        "offset": 0, # number
+        "since": None # nyumber
     }
 
     # headers

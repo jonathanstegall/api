@@ -15,15 +15,15 @@ class Tumblr(Link):
     
     options[source] = {
         "type": "link",
-        "id": None,
+        "id": None, # number
         "tag": None,
         "limit": config.tumblr.limit,
         "offset": 0,
         "reblog_info": False,
         "notes_info": False,
         "filter": None,
-        "before": False,
-        "after": False,
+        "before": False, # number
+        "after": False, # number
         "sort": "desc",
         "npf": "npf"
     }
