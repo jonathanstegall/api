@@ -44,17 +44,8 @@ async def get_link(
 @router.post("/links/ingest")
 async def ingest(request: Request, session: Session = Depends(create_session)):
     """Ingest links from an API."""
-    
-    query_params = request.query_params
-    # create IngestionRequest (normalization will be done by model validator)
-    query_params = {}
-    for key, value in request.query_params.items():
-        query_params[key] = value
 
-    query_sources = query_params.get("sources", "")
-    query_params["sources"] = [s.strip() for s in query_sources.split(",")]
-
-    params = IngestionParameters(params=query_params)
+    params = IngestionParameters(params=dict(request.query_params))
 
     service = LinkService(session)
     try:

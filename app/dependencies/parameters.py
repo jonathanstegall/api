@@ -38,6 +38,7 @@ class IngestionParameters(BaseModel):
     def unique_sources(self):
         seen = set()
         unique_sources = []
+        self.params["sources"] = [s.strip() for s in self.params["sources"].split(",")]
         for s in self.params["sources"]:
             if s not in seen:
                 seen.add(s)

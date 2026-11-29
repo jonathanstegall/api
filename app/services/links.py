@@ -99,14 +99,9 @@ class LinkService(BaseService):
         create the individual link, and return a response.
         """
         params = ingest_params.params
-        configured_sources = config.link.valid_sources
 
-        for source in params["sources"]:
-            # remove invalid sources and then start the loop over
-            if source not in configured_sources:
-                # TODO: log the invalid source {source} without throwing an error that stops execution
-                params["sources"].remove(source)
-
+        valid_sources = [s for s in params["sources"] if s in config.link.valid_sources]
+        params["sources"] = valid_sources
         for source in params["sources"]:
 
             # config info for the valid source
