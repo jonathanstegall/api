@@ -7,7 +7,7 @@ class LinkConfig(BaseModel):
     """
 
     valid_sources: Dict = {"raindrop", "tumblr", "instapaper"}
- 
+
 
 class RaindropConfig(LinkConfig):
     """External API integration parameters.

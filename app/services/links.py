@@ -104,6 +104,7 @@ class LinkService(BaseService):
         params["sources"] = valid_sources
         for source in params["sources"]:
 
+
             # config info for the valid source
             source_config = getattr(config, source)
             source_limit = getattr(source_config, "limit")
