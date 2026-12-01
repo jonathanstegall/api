@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Dict, Set
 from pydantic import BaseModel
 
 class LinkConfig(BaseModel):
@@ -6,7 +6,7 @@ class LinkConfig(BaseModel):
     External API integration parameters. Shared by all.
     """
 
-    valid_sources: Dict = {"raindrop", "tumblr", "instapaper"}
+    valid_sources: Set[str] = {"raindrop", "tumblr", "instapaper"}
 
 
 class RaindropConfig(LinkConfig):

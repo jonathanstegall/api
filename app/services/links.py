@@ -13,12 +13,9 @@ from app.models.links import LinkModel
 from app.dependencies.parameters import RequestParameters, IngestionParameters
 from app.schemas.response import Response
 from app.schemas.links import CreateLinkSchema, LinkSchema
-from app.services.base import (
-    BaseDataManager,
-    BaseService,
-)
+from app.services.base import BaseDataManager, BaseService
 
-from app.exceptions import (DatabaseConstraintError, DatabaseError, NotFoundError, ParamValidationError, BadRequestError)
+from app.exceptions import DatabaseConstraintError, DatabaseError, NotFoundError, ParamValidationError
 
 
 class LinkService(BaseService):
@@ -98,50 +95,56 @@ class LinkService(BaseService):
         Validate the parameters, make the calls to the third-party APIs, convert the results to schemas,
         create the individual link, and return a response.
         """
-        params = ingest_params.params
+        # Filter sources against valid sources (runtime logic)
+        valid_sources = [source for source in ingest_params.sources if source in config.link.valid_sources]
 
-        valid_sources = [s for s in params["sources"] if s in config.link.valid_sources]
-        params["sources"] = valid_sources
-        for source in params["sources"]:
+        # there has to be at least one valid source
+        if not valid_sources:
+            raise ParamValidationError(
+                f"There has to be at least one valid source to ingest data.",
+                field="sources"
+            )
 
+        links = []  # list of formatted link dicts from the API objects
 
+        for source_name in valid_sources:
             # config info for the valid source
-            source_config = getattr(config, source)
+            source_config = getattr(config, source_name)
             source_limit = getattr(source_config, "limit")
 
             # don't let page_size exceed the smallest limit from the relevant source(s)
-            if "page_size" in params and params["page_size"] is not None:
-                if params["page_size"] > source_limit:
+            if ingest_params.page_size is not None:
+                if ingest_params.page_size > source_limit:
                     raise ParamValidationError(
-                        f"Page size value ({params["page_size"]}) cannot exceed {source_limit} because it is smaller than the limit allowed for the requested sources"
+                        f"Page size value ({ingest_params.page_size}) cannot exceed {source_limit} because it is smaller than the limit allowed for the requested sources"
                     )
 
             # don't let limit exceed the highest limit from the relevant source(s)
-            if "limit" in params and params["limit"] is not None:
-                if params["limit"] > source_limit:
+            if hasattr(ingest_params, 'limit') and ingest_params.limit is not None:  # note: "limit" might be dynamic, so check if present
+                if ingest_params.limit > source_limit:
                     raise ParamValidationError(
-                        f"Limit for source {source_name} ({params["limit"]}) cannot exceed the source limit ({source_limit})"
+                        f"Limit for source {source_name} ({ingest_params.limit}) cannot exceed the source limit ({source_limit})"
                     )
 
-        # get an instance of the source objects and call get_links with per-source options
-        links = []  # list of formatted link dicts from the API objects
-        for source_name in params["sources"]:
+            # get an instance of the source objects and call get_links with per-source options
+            ingest_object = None
             if source_name == "raindrop":
                 ingest_object = Raindrop()
-                # Pass the per-source options from request.source_params
-                #source_opts = request.source_params.get(source_name, {})
-                ingest_links = ingest_object.get_links(options=params)
-                links.extend(ingest_links)
             elif source_name == "tumblr":
                 ingest_object = Tumblr()
-                #source_opts = request.source_params.get(source_name, {})
-                ingest_links = ingest_object.get_links(options=params)
-                links.extend(ingest_links)
             elif source_name == "instapaper":
                 ingest_object = Instapaper()
-                #source_opts = request.source_params.get(source_name, {})
-                ingest_links = ingest_object.get_links(options=params)
-                links.extend(ingest_links)
+
+            # Build options: known explicit params + dynamic params
+            options = {
+                "page": ingest_params.page,
+                "page_size": ingest_params.page_size,
+                "sources": ingest_params.sources,  # full sources list (may include invalid ones, but we iterate only valid)
+                **ingest_params.params  # dynamic source-specific params (e.g., folder_id, tag, etc.)
+            }
+
+            ingest_links = ingest_object.get_links(options=options)
+            links.extend(ingest_links)
 
         # convert links to schemas
         schemas: List[LinkSchema] = []
@@ -152,14 +155,12 @@ class LinkService(BaseService):
         try:
             self.create_links(schemas)
         except DatabaseConstraintError as e:
-            # Use the base service method to handle constraint errors consistently
-            self._handle_database_constraint_error(e, source=params["sources"])
+            self._handle_database_constraint_error(e, source=valid_sources)
         except DatabaseError as e:
-            # Handle database connection failures, downtime, etc. -> ServiceUnavailableError (503)
-            self._handle_database_error(e, source=params["sources"])
+            self._handle_database_error(e, source=valid_sources)
 
         # the return needs to match the get_links response format
-        return Response.wrap(items=schemas, total=len(schemas), page=params["page"], page_size=params["page_size"])
+        return Response.wrap(items=schemas, total=len(schemas), page=ingest_params.page, page_size=ingest_params.page_size)
 
 
 class LinkDataManager(BaseDataManager):
